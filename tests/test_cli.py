@@ -57,21 +57,56 @@ class GeneratePdfTests(unittest.TestCase):
 
             self.assertEqual(warnings, [])
 
-    def test_warns_when_css_overrides_explicit_pagebreak(self):
-        """Warn when custom CSS prevents a requested page break."""
+    def test_multi_page_section_before_boundary_aligned_pagebreak_is_allowed(self):
+        """Allow a section to span pages before an explicit fresh-page break."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            source = temp / "cv.md"
+            source.write_text(
+                "# Sample CV\n\n## Intentional multi-page section\n\n"
+                + ("Paragraph with enough text to occupy space on the page.\n\n" * 100)
+                + "<!-- pagebreak -->\n\n## Next section\n",
+                encoding="utf-8",
+            )
+            warnings = generate_pdf(source, temp / "cv.pdf")
+
+            self.assertEqual(warnings, [])
+
+    def test_warns_when_expected_page_is_delayed_by_content_overflow(self):
+        """Warn when an explicitly expected page is missed because content runs long."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            source = temp / "cv.md"
+            source.write_text(
+                "# Sample CV\n\n" + ("Paragraph with enough text to occupy space on the page.\n\n" * 100)
+                + "<!-- pagebreak expected-page=2 -->\n\n## Next section\n",
+                encoding="utf-8",
+            )
+            warnings = generate_pdf(source, temp / "cv.pdf")
+
+            self.assertEqual(len(warnings), 1)
+            self.assertIn("expected at the start of page 2", warnings[0])
+            self.assertRegex(warnings[0], r"rendered on page [3-9]\d*")
+            self.assertIn("overflowed the expected page", warnings[0])
+
+    def test_css_override_warning_does_not_mislabel_early_marker_as_overflow(self):
+        """Report an early marker as a page-break placement problem, not content overflow."""
         with tempfile.TemporaryDirectory() as temp_dir:
             temp = Path(temp_dir)
             source = temp / "cv.md"
             css = temp / "style.css"
             source.write_text(
-                "# Sample CV\n\nFirst page content.\n\n<!-- pagebreak -->\n\n## Next section\n",
+                "# Sample CV\n\nFirst page content.\n\n<!-- pagebreak expected-page=2 -->\n\n## Next section\n",
                 encoding="utf-8",
             )
             css.write_text(".cv-page-break { break-before: auto !important; }", encoding="utf-8")
             warnings = generate_pdf(source, temp / "cv.pdf", css)
 
             self.assertEqual(len(warnings), 1)
-            self.assertIn("was not honored", warnings[0])
+            self.assertIn("expected at the start of page 2", warnings[0])
+            self.assertIn("rendered on page 1, partway down the page", warnings[0])
+            self.assertIn("Check the page-break placement and CSS rules", warnings[0])
+            self.assertNotIn("overflow", warnings[0])
 
     def test_cli_uses_input_stem_for_default_output(self):
         """Use the input filename with a PDF extension by default."""

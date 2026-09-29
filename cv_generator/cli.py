@@ -21,7 +21,9 @@ class InputError(Exception):
     """An input file could not be read or parsed."""
 
 
-PAGEBREAK_PATTERN = re.compile(r"\s*<!--\s*pagebreak\s*-->\s*", re.IGNORECASE)
+PAGEBREAK_PATTERN = re.compile(
+    r"\s*<!--\s*pagebreak(?:\s+expected-page=([1-9]\d*))?\s*-->\s*", re.IGNORECASE
+)
 PAGE_ORIGIN_ID = "cv-page-origin"
 
 
@@ -35,9 +37,11 @@ class PageBreakPreprocessor(Preprocessor):
         """Replace standalone page-break comments with marker elements."""
         output = []
         for line in lines:
-            if PAGEBREAK_PATTERN.fullmatch(line):
+            match = PAGEBREAK_PATTERN.fullmatch(line)
+            if match is not None:
                 marker_id = f"cv-page-break-{len(self.extension.marker_ids) + 1}"
                 self.extension.marker_ids.append(marker_id)
+                self.extension.expected_pages.append(int(match.group(1)) if match.group(1) else None)
                 output.append(f'<div class="cv-page-break" id="{marker_id}"></div>')
             else:
                 output.append(line)
@@ -49,14 +53,15 @@ class PageBreakExtension(Extension):
         """Initialize storage for page-break marker IDs."""
         super().__init__()
         self.marker_ids: list[str] = []
+        self.expected_pages: list[int | None] = []
 
     def extendMarkdown(self, md: markdown.Markdown) -> None:
         """Register the page-break preprocessor with Markdown."""
         md.preprocessors.register(PageBreakPreprocessor(md, self), "cv_pagebreak", 35)
 
 
-def _page_break_warnings(document, marker_ids: list[str]) -> list[str]:
-    """Report markers that did not render at the top of a PDF page."""
+def _page_break_warnings(document, marker_ids: list[str], expected_pages: list[int | None]) -> list[str]:
+    """Report markers that missed their expected page or page boundary."""
     warnings = []
     for index, marker_id in enumerate(marker_ids, start=1):
         found = False
@@ -66,7 +71,23 @@ def _page_break_warnings(document, marker_ids: list[str]) -> list[str]:
             found = True
             origin = page.anchors.get(PAGE_ORIGIN_ID)
             marker = page.anchors[marker_id]
-            if origin is None or abs(marker[1] - origin[1]) > 1:
+            at_page_boundary = origin is not None and abs(marker[1] - origin[1]) <= 1
+            expected_page = expected_pages[index - 1]
+            if expected_page is not None and page_number > expected_page:
+                warnings.append(
+                    f"Page break {index} was expected at the start of page {expected_page} "
+                    f"but rendered on page {page_number}"
+                    f"{', partway down the page' if origin is not None and not at_page_boundary else ''}. "
+                    "Content before the break overflowed the expected page."
+                )
+            elif expected_page is not None and page_number < expected_page:
+                warnings.append(
+                    f"Page break {index} was expected at the start of page {expected_page} "
+                    f"but rendered on page {page_number}"
+                    f"{', partway down the page' if origin is not None and not at_page_boundary else ''}. "
+                    "Check the page-break placement and CSS rules."
+                )
+            elif not at_page_boundary:
                 warnings.append(
                     f"Page break {index} was not honored at a page boundary "
                     f"(it rendered partway down page {page_number}). Check the CSS rules."
@@ -136,7 +157,9 @@ def generate_pdf(markdown_path: Path, output_path: Path, css_path: Path | None =
             stylesheets.append(CSS(filename=str(css_path)))
         output_path.parent.mkdir(parents=True, exist_ok=True)
         document = HTML(string=html, base_url=str(markdown_path.resolve().parent)).render(stylesheets=stylesheets)
-        page_warnings = _page_break_warnings(document, pagebreak_extension.marker_ids)
+        page_warnings = _page_break_warnings(
+            document, pagebreak_extension.marker_ids, pagebreak_extension.expected_pages
+        )
         document.write_pdf(target=str(output_path))
     except Exception as exc:
         raise InputError(f"Could not generate PDF {output_path}: {exc}") from exc

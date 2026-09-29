@@ -94,7 +94,13 @@ Insert a page break on its own line with `<!-- pagebreak -->`:
 ...
 ```
 
-The generator checks whether each requested break begins at the top of a PDF page and prints a warning if the CSS layout prevents it.
+By default, a page-break marker only requires the following content to begin at a page boundary. To also require a specific page and warn if preceding content overflows, add the expected page number to the marker:
+
+```markdown
+<!-- pagebreak expected-page=2 -->
+```
+
+The generator checks that the marker begins at the expected page and at a page boundary. It warns if the expected page is missed or if CSS prevents the break.
 
 The default stylesheet is `cv_generator/styles/default.css` in the installed package. Copy it to customize the full layout, or pass a small CSS file to override selected rules.
 
