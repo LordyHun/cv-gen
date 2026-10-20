@@ -34,9 +34,35 @@ An example CV and matching stylesheet based on the sample layout are in `example
 cv-generator examples/sample_cv.md --css examples/sample_cv.css --output build/sample-cv.pdf
 ```
 
+## How it works
+
+```mermaid
+flowchart TD
+    A["CLI arguments<br/>Markdown path, optional CSS and output"]
+    B["Read Markdown"]
+    C["Python-Markdown converts it to HTML<br/>Page-break comments become marker elements"]
+    D{"Custom CSS supplied?"}
+    E["Read and validate custom CSS"]
+    F["Apply bundled CSS<br/>and custom CSS if supplied"]
+    G["WeasyPrint lays out the HTML into pages"]
+    H["Check page-break marker positions and collect warnings"]
+    I["Write PDF to the output path"]
+    J{"Any page-break warnings?"}
+    K["Print layout warnings"]
+    L["Print generated output path"]
+
+    A --> B --> C --> G
+    A --> D
+    D -->|Yes| E --> F
+    D -->|No| F
+    F --> G --> H --> I --> J
+    J -->|Yes| K --> L
+    J -->|No| L
+```
+
 ## Security
 
-Only render Markdown and CSS that you trust. Embedded HTML and CSS resources can cause WeasyPrint to read local files or fetch network URLs while generating the PDF. This CLI is intended for trusted input and is not hardened for untrusted documents. See the [WeasyPrint security guidance](https://doc.courtbouillon.org/weasyprint/latest/first_steps.html#security).
+Only render Markdown, role-profile and content JSON, and CSS that you trust. Text from profile JSON is converted to Markdown, where embedded HTML and CSS resources can cause WeasyPrint to read local files or fetch network URLs while generating the PDF. This CLI is intended for trusted input and is not hardened for untrusted documents. See the [WeasyPrint security guidance](https://doc.courtbouillon.org/weasyprint/latest/first_steps.html#security).
 
 ## Development checks
 
@@ -101,6 +127,56 @@ By default, a page-break marker only requires the following content to begin at 
 ```
 
 The generator checks that the marker begins at the expected page and at a page boundary. It warns if the expected page is missed or if CSS prevents the break.
+
+## Modular role profiles
+
+For CVs tailored to different roles, keep the candidate's details in one `main.json` file and each job in its own JSON file. Job records hold the title, company, duration, technologies, achievement highlights, and tagged experience bullets. Each highlight has a `subtitle` and `text`; the first-page Highlights section displays both. Keep highlights focused on distinct outcomes rather than repeating the detailed bullets. A role profile selects and orders relevant highlights and bullets for each page. Job highlights not selected for the first-page Highlights section are included as priority bullets before that job's selected experience bullets, using only the highlight text. To position an unused highlight later in a job's experience list, set `highlight_bullet_positions` in that role's job selection; map each highlight ID to its one-based bullet position.
+
+The tracked example uses fictional content:
+
+```sh
+cv-generator --profile examples/role_profile/roles/general.json --output build/backend-cv.pdf
+```
+
+The profile path is used for the default output filename when `--output` is omitted. The role profile resolves `main.json`, the jobs directory, and the stylesheet relative to itself. Links in text fields use Markdown link syntax, such as `[LinkedIn](https://example.com)`. The profile stylesheet is used unless `--css` is supplied. The first-page portfolio is separated from experience with a page break; later experience sections and complete job entries flow naturally across pages. The renderer warns if the portfolio overflows into page two.
+
+To render with the green portfolio palette, pass the bundled stylesheet:
+
+```sh
+cv-generator --profile examples/role_profile/roles/general.json \
+  --css cv_generator/styles/portfolio-green.css \
+  --output build/backend-cv-green.pdf
+```
+
+This keeps the profile content and page selections the same while using the green accent and pale green skills table.
+
+For a shorter profile-based CV, add `--compact`. This replaces the detailed Earlier Experience entries with the
+candidate's `compact_earlier_experience` summary from `main.json`, and tightens the Professional Experience layout
+so the summary follows that section on the same page. The default output name receives a `-compact` suffix; an
+explicit `--output` path is still respected. The option requires a role profile with a section titled
+`Earlier Experience` after another experience section.
+
+```sh
+cv-generator --profile examples/role_profile/roles/general.json --compact \
+  --output build/backend-cv-compact.pdf
+```
+
+The `pages` list contains stable job and bullet IDs in display order. Candidate records can keep profile-specific summaries and skills, while each job has one canonical set of details and bullet wording. A future JD matcher can score those tagged records and create the same resolved role selection; the current workflow uses explicit, manually curated JSON profiles.
+
+Your own reusable source can follow the same shape:
+
+```text
+cv-source/
+├── main.json
+├── jobs/
+│   ├── company-a.json
+│   └── company-b.json
+├── roles/
+│   ├── backend.json
+│   └── ai-platform.json
+```
+
+`main.json` holds identity and contact fields, summary and skills variants, general highlights, and education. Each file in `jobs/` holds one job's shared metadata, achievement highlights, and canonical experience bullets; its filename supplies the job ID used by role profiles. Highlight records use separate subtitle and text fields. Role profiles select and order content IDs for a target role, including the achievements shown in the first-page portfolio.
 
 The default stylesheet is `cv_generator/styles/default.css` in the installed package. Copy it to customize the full layout, or pass a small CSS file to override selected rules.
 

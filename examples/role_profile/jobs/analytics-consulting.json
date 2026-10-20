@@ -1,0 +1,27 @@
+{
+  "position": "Backend Engineer",
+  "company": "Meridian Analytics",
+  "duration": {
+    "start": "Jan 2020",
+    "end": "Feb 2022"
+  },
+  "location": "Berlin, Germany",
+  "technologies": [
+    "Python",
+    "Django",
+    "PostgreSQL",
+    "Pandas"
+  ],
+  "highlights": [],
+  "bullet_points": [
+    {
+      "id": "data-pipelines",
+      "text": "Delivered data-processing pipelines and visualizations that reduced manual reporting work for client teams.",
+      "tags": [
+        "data",
+        "python",
+        "delivery"
+      ]
+    }
+  ]
+}

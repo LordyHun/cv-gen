@@ -1,0 +1,26 @@
+{
+  "position": "Software Engineer",
+  "company": "Bright Studio",
+  "duration": {
+    "start": "Jun 2017",
+    "end": "Dec 2019"
+  },
+  "location": "Berlin, Germany",
+  "technologies": [
+    "Python",
+    "TypeScript",
+    "PostgreSQL"
+  ],
+  "highlights": [],
+  "bullet_points": [
+    {
+      "id": "product-platform",
+      "text": "Developed core features for a multi-platform product and improved its performance under heavy workloads.",
+      "tags": [
+        "software",
+        "performance",
+        "product"
+      ]
+    }
+  ]
+}

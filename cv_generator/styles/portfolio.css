@@ -1,0 +1,135 @@
+@page {
+    size: A4;
+    margin: 15mm 16mm 18mm;
+
+    @bottom-center {
+        color: #78828a;
+        content: "CV · Page " counter(page) " of " counter(pages);
+        font-family: "DejaVu Sans", "Liberation Sans", sans-serif;
+        font-size: 7pt;
+    }
+}
+
+:root {
+    color: #263238;
+    font-family: "DejaVu Sans", "Liberation Sans", sans-serif;
+    font-size: 8.5pt;
+    line-height: 1.34;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+}
+
+h1, h2, h3, p, ul, ol {
+    margin-top: 0;
+}
+
+h1 {
+    color: #203e49;
+    font-size: 25pt;
+    letter-spacing: -0.5pt;
+    line-height: 1.08;
+    margin-bottom: 3pt;
+}
+
+h1 + p {
+    color: #176b72;
+    font-size: 11pt;
+    font-weight: bold;
+    margin-bottom: 4pt;
+}
+
+h1 + p + p {
+    border-bottom: 2pt solid #176b72;
+    color: #50636a;
+    font-size: 7.7pt;
+    margin-bottom: 10pt;
+    padding-bottom: 8pt;
+}
+
+h2 {
+    border-bottom: 1px solid #cbd6d9;
+    color: #176b72;
+    font-size: 10pt;
+    letter-spacing: 0.25pt;
+    margin: 10pt 0 5pt;
+    padding-bottom: 2pt;
+    text-transform: uppercase;
+    break-after: avoid;
+}
+
+h3 {
+    color: #203e49;
+    font-size: 8.8pt;
+    line-height: 1.25;
+    margin: 6pt 0 1pt;
+    break-after: avoid;
+}
+
+h3 + p {
+    color: #66747c;
+    font-size: 7.4pt;
+    margin-bottom: 2pt;
+}
+
+p {
+    margin-bottom: 4pt;
+    orphans: 2;
+    widows: 2;
+}
+
+ul, ol {
+    margin: 2pt 0 5pt;
+    padding-left: 13pt;
+}
+
+li {
+    margin-bottom: 2pt;
+    padding-left: 0;
+    orphans: 2;
+    widows: 2;
+}
+
+li::marker {
+    color: #176b72;
+}
+
+a {
+    color: #176b72;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+}
+
+strong {
+    color: #203e49;
+}
+
+table {
+    border-collapse: collapse;
+    font-size: 7.7pt;
+    line-height: 1.25;
+    margin: 2pt 0 7pt;
+    width: 100%;
+}
+
+th, td {
+    border-bottom: 1px solid #d9e1e2;
+    padding: 3pt 5pt;
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    color: #203e49;
+}
+
+@media print {
+    a { color: inherit; }
+    h1, h2, h3 { break-after: avoid-page; }
+    table, tr, ul, ol { break-inside: avoid; }
+}

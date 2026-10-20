@@ -1,0 +1,74 @@
+{
+  "candidate": {
+    "name": "Alex Morgan",
+    "address": {
+      "city": "Berlin",
+      "country": "Germany"
+    },
+    "phone": "+49 30 555 0100",
+    "email": "alex@example.com",
+    "links": [
+      {
+        "label": "LinkedIn",
+        "url": "https://www.linkedin.com/in/alex-morgan-example/"
+      }
+    ],
+    "headline": "Senior Backend Engineer | Python · Search · Cloud",
+    "summary": "Backend engineer with 12 years of experience building reliable data and search platforms. Focused on Python services, clear APIs, and measurable improvements to customer-facing products.",
+    "skills": [
+      {
+        "area": "Languages",
+        "items": [
+          "Python",
+          "TypeScript",
+          "SQL"
+        ]
+      },
+      {
+        "area": "Backend",
+        "items": [
+          "FastAPI",
+          "Django",
+          "PostgreSQL",
+          "Redis"
+        ]
+      },
+      {
+        "area": "Platforms",
+        "items": [
+          "AWS",
+          "Docker",
+          "Elasticsearch",
+          "CI/CD"
+        ]
+      }
+    ],
+    "highlights": [
+      {
+        "id": "reliability-program",
+        "subtitle": "Service reliability improvement",
+        "text": "Improved service reliability through clearer ownership, actionable alerts, and recovery procedures.",
+        "tags": [
+          "reliability",
+          "operations"
+        ]
+      }
+    ],
+    "compact_earlier_experience": {
+      "title": "Earlier Experience",
+      "text": "Software Engineer at Bright Studio (2017–2019), developing core features for a multi-platform product with Python, TypeScript, and PostgreSQL."
+    },
+    "education": {
+      "degrees": [
+        {
+          "degree": "BSc in Computer Science",
+          "institution": "Technical University of Berlin",
+          "location": "Berlin, Germany",
+          "year": "2012"
+        }
+      ],
+      "certifications": [],
+      "languages": []
+    }
+  }
+}
