@@ -14,6 +14,8 @@ from markdown.extensions import Extension
 from markdown.preprocessors import Preprocessor
 from weasyprint import CSS, HTML
 
+from cv_generator.profiles import ProfileError, RoleProfile, assemble_profile_markdown, load_role_profile
+
 DEFAULT_CSS = Path(__file__).parent / "styles" / "default.css"
 
 
@@ -21,9 +23,7 @@ class InputError(Exception):
     """An input file could not be read or parsed."""
 
 
-PAGEBREAK_PATTERN = re.compile(
-    r"\s*<!--\s*pagebreak(?:\s+expected-page=([1-9]\d*))?\s*-->\s*", re.IGNORECASE
-)
+PAGEBREAK_PATTERN = re.compile(r"\s*<!--\s*pagebreak(?:\s+expected-page=([1-9]\d*))?\s*-->\s*", re.IGNORECASE)
 PAGE_ORIGIN_ID = "cv-page-origin"
 
 
@@ -133,6 +133,44 @@ def _check_css(path: Path) -> None:
 def generate_pdf(markdown_path: Path, output_path: Path, css_path: Path | None = None) -> list[str]:
     """Convert a Markdown CV to PDF and return any page-layout warnings."""
     source = _read_text(markdown_path, "Markdown input")
+    return _generate_pdf_from_source(source, markdown_path.resolve().parent, output_path, css_path)
+
+
+def generate_profile_pdf(
+    profile_path: Path, output_path: Path, css_path: Path | None = None, compact: bool = False
+) -> list[str]:
+    """Resolve structured candidate and job JSON, render the role profile, and return layout warnings."""
+    try:
+        profile = load_role_profile(profile_path)
+    except ProfileError as exc:
+        raise InputError(str(exc)) from exc
+    return generate_role_pdf(profile, output_path, css_path, compact)
+
+
+def generate_role_pdf(
+    profile: RoleProfile, output_path: Path, css_path: Path | None = None, compact: bool = False
+) -> list[str]:
+    """Render a resolved selection; manual or future automatic selectors can create the same RoleProfile type."""
+    try:
+        source = assemble_profile_markdown(profile, compact=compact)
+    except (OSError, UnicodeError, ProfileError) as exc:
+        raise InputError(f"Could not read content module for role '{profile.role}': {exc}") from exc
+    stylesheet = css_path or profile.stylesheet_path
+    return _generate_pdf_from_source(
+        source,
+        profile.main_path.resolve().parent,
+        output_path,
+        stylesheet,
+    )
+
+
+def _generate_pdf_from_source(
+    source: str,
+    base_url: Path,
+    output_path: Path,
+    css_path: Path | None,
+) -> list[str]:
+    """Render Markdown shared by the single-file and modular-profile workflows."""
     if css_path is not None:
         _check_css(css_path)
 
@@ -156,7 +194,7 @@ def generate_pdf(markdown_path: Path, output_path: Path, css_path: Path | None =
         if css_path is not None:
             stylesheets.append(CSS(filename=str(css_path)))
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        document = HTML(string=html, base_url=str(markdown_path.resolve().parent)).render(stylesheets=stylesheets)
+        document = HTML(string=html, base_url=str(base_url.resolve())).render(stylesheets=stylesheets)
         page_warnings = _page_break_warnings(
             document, pagebreak_extension.marker_ids, pagebreak_extension.expected_pages
         )
@@ -170,25 +208,43 @@ def _parser() -> argparse.ArgumentParser:
     """Build the command-line parser and define supported arguments."""
     parser = argparse.ArgumentParser(
         prog="cv-generator",
-        description="Generate a polished PDF CV from a Markdown file.",
+        description="Generate a polished PDF CV from Markdown or a structured JSON role profile.",
     )
-    parser.add_argument("input", type=Path, help="Markdown CV file")
+    parser.add_argument("input", type=Path, nargs="?", help="Markdown CV file")
+    parser.add_argument("--profile", type=Path, help="JSON role profile selecting candidate and job records")
     parser.add_argument("--css", type=Path, help="optional CSS stylesheet")
+    parser.add_argument(
+        "--compact",
+        action="store_true",
+        help="summarize earlier experience and compact spacing (profile input only)",
+    )
     parser.add_argument(
         "--output",
         "-o",
         type=Path,
-        help="PDF output path (default: input filename with .pdf extension)",
+        help="PDF output path (default: input or profile filename with .pdf extension)",
     )
     return parser
 
 
 def main() -> int:
     """Parse arguments, generate the PDF, and report errors or warnings."""
-    args = _parser().parse_args()
-    output = args.output or args.input.with_suffix(".pdf")
+    parser = _parser()
+    args = parser.parse_args()
+    if (args.input is None) == (args.profile is None):
+        parser.error("provide either a Markdown input file or --profile, but not both")
+    if args.compact and args.profile is None:
+        parser.error("--compact requires --profile")
+    source_path = args.profile or args.input
+    assert source_path is not None
+    default_name = f"{source_path.stem}-compact.pdf" if args.compact else f"{source_path.stem}.pdf"
+    output = args.output or source_path.with_name(default_name)
     try:
-        warnings = generate_pdf(args.input, output, args.css)
+        if args.profile is not None:
+            warnings = generate_profile_pdf(args.profile, output, args.css, args.compact)
+        else:
+            assert args.input is not None
+            warnings = generate_pdf(args.input, output, args.css)
     except InputError as exc:
         logging.error("%s", exc)
         return 1

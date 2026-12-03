@@ -6,4 +6,8 @@ build/
 .coverage
 htmlcov/
 /david_kiss/
+/david_kiss_old/
+/.zed/
 .DS_Store
+daily-job-hunt-*.md
+*_cover_letter.md

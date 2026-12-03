@@ -1,0 +1,48 @@
+{
+  "position": "Senior Backend Engineer",
+  "company": "Northstar Media",
+  "duration": {
+    "start": "Mar 2022",
+    "end": "Sep 2024"
+  },
+  "location": "Remote / Germany",
+  "technologies": [
+    "Python",
+    "FastAPI",
+    "PostgreSQL",
+    "Elasticsearch",
+    "AWS"
+  ],
+  "highlights": [
+    {
+      "id": "search-platform",
+      "subtitle": "Multilingual archive search — Northstar Media",
+      "text": "Made a large reporting archive searchable across languages, helping readers find relevant coverage.",
+      "tags": [
+        "search",
+        "data",
+        "python"
+      ]
+    }
+  ],
+  "bullet_points": [
+    {
+      "id": "search-indexing",
+      "text": "Built a multilingual search service with incremental indexing and evaluation based on real user queries.",
+      "tags": [
+        "search",
+        "data",
+        "python"
+      ]
+    },
+    {
+      "id": "api-platform",
+      "text": "Designed stable APIs and background processing for editorial tools used across several product teams.",
+      "tags": [
+        "apis",
+        "platforms",
+        "python"
+      ]
+    }
+  ]
+}

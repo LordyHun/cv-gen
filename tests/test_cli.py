@@ -78,7 +78,8 @@ class GeneratePdfTests(unittest.TestCase):
             temp = Path(temp_dir)
             source = temp / "cv.md"
             source.write_text(
-                "# Sample CV\n\n" + ("Paragraph with enough text to occupy space on the page.\n\n" * 100)
+                "# Sample CV\n\n"
+                + ("Paragraph with enough text to occupy space on the page.\n\n" * 100)
                 + "<!-- pagebreak expected-page=2 -->\n\n## Next section\n",
                 encoding="utf-8",
             )

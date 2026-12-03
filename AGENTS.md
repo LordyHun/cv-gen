@@ -35,6 +35,7 @@ Black and Ruff use a 120-character line length. Ruff checks pycodestyle errors, 
 
 ## Working with CV Content and PDFs
 
+- For personal CV, portfolio, or job-search tasks, read `MEMORY.md` in the local ignored CV-data directory when present. It may be absent in other checkouts; do not copy its contents into tracked examples or documentation.
 - Preserve source hyperlinks as Markdown links: `[label](https://example.com)`. Plain text such as `LinkedIn` does not become a clickable PDF link.
 - Preserve the standalone `<!-- pagebreak -->` marker when editing a CV that has a deliberate page boundary.
 - The custom stylesheet is applied on top of the bundled print stylesheet. Resolve relative assets from the Markdown or CSS file that references them.
@@ -53,4 +54,4 @@ Black and Ruff use a 120-character line length. Ruff checks pycodestyle errors, 
 - When editing sample CV content or link destinations, preserve the source document's details; do not guess missing URLs or facts.
 - For layout changes, check page-break warnings and inspect the generated PDF when possible.
 - Keep generated coverage data and HTML reports out of source control; `.coverage` and `htmlcov/` are ignored.
-- The actual CV lives under the ignored `david_kiss/` directory; do not expose its contents in tracked examples or documentation.
+- The actual CV lives in an ignored local data directory; do not expose its contents in tracked examples or documentation.

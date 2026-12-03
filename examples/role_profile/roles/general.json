@@ -1,0 +1,57 @@
+{
+  "role": "Senior Backend Engineer",
+  "variant": "general",
+  "main": "../main.json",
+  "jobs_directory": "../jobs",
+  "stylesheet": "../../../cv_generator/styles/portfolio.css",
+  "pages": [
+    {
+      "number": 1,
+      "highlights": [
+        {
+          "source": "job",
+          "job_id": "northstar-media",
+          "id": "search-platform"
+        },
+        {
+          "source": "candidate",
+          "id": "reliability-program"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "section_title": "Professional Experience",
+      "jobs": [
+        {
+          "id": "northstar-media",
+          "bullet_points": [
+            "search-indexing",
+            "api-platform"
+          ]
+        },
+        {
+          "id": "analytics-consulting",
+          "bullet_points": [
+            "data-pipelines"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "section_title": "Earlier Experience",
+      "jobs": [
+        {
+          "id": "bright-studio",
+          "bullet_points": [
+            "product-platform"
+          ]
+        }
+      ],
+      "education_sections": [
+        "degrees"
+      ]
+    }
+  ]
+}
