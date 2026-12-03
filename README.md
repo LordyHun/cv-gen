@@ -130,7 +130,7 @@ The generator checks that the marker begins at the expected page and at a page b
 
 ## Modular role profiles
 
-For CVs tailored to different roles, keep the candidate's details in one `main.json` file and each job in its own JSON file. Job records hold the title, company, duration, technologies, achievement highlights, and tagged experience bullets. Each highlight has a `subtitle` and `text`; the first-page Highlights section displays both. Keep highlights focused on distinct outcomes rather than repeating the detailed bullets. A role profile selects and orders relevant highlights and bullets for each page. Job highlights not selected for the first-page Highlights section are included as priority bullets before that job's selected experience bullets, using only the highlight text. To position an unused highlight later in a job's experience list, set `highlight_bullet_positions` in that role's job selection; map each highlight ID to its one-based bullet position.
+For CVs tailored to different roles, keep the candidate's details in one `main.json` file and each job in its own JSON file. Job records hold the title, company, duration, technologies, achievement highlights, and tagged experience bullets. Each highlight has a `subtitle` and `text`; the first-page Highlights section displays both. Keep highlights focused on distinct outcomes rather than repeating the detailed bullets. A role profile selects and orders relevant highlights and bullets for each page. Only selected content appears. To show a job highlight as an experience bullet instead, set `highlight_bullet_positions` in that role's job selection; map each highlight ID to its one-based bullet position.
 
 The tracked example uses fictional content:
 
@@ -149,6 +149,11 @@ cv-generator --profile examples/role_profile/roles/general.json \
 ```
 
 This keeps the profile content and page selections the same while using the green accent and pale green skills table.
+
+These optional fields add context:
+
+- `availability`, inside `candidate` in `main.json`, appears as a paragraph after the summary.
+- `note` in a job file appears after the job's dates.
 
 For a shorter profile-based CV, add `--compact`. This replaces the detailed Earlier Experience entries with the
 candidate's `compact_earlier_experience` summary from `main.json`, and tightens the Professional Experience layout

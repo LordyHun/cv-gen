@@ -230,6 +230,11 @@ def _validate_candidate(data: dict[str, Any], path: Path) -> tuple[dict[str, Any
             },
         }
 
+    if candidate.get("availability"):
+        candidate["availability"] = _required_string(
+            candidate["availability"], f"'availability' in main candidate file {path}"
+        )
+
     candidate["skills"] = _validate_skills(candidate.get("skills"), f"'skills' in main candidate file {path}")
     skill_variants = candidate.get("skills_variants", {})
     if not isinstance(skill_variants, dict) or any(not isinstance(name, str) for name in skill_variants):
@@ -286,6 +291,8 @@ def _validate_job_details(value: Any, description: str) -> dict[str, Any]:
         "start": _required_string(duration.get("start"), f"start date in {description}"),
         "end": _required_string(duration.get("end"), f"end date in {description}"),
     }
+    if details.get("note"):
+        details["note"] = _required_string(details["note"], f"'note' in {description}")
     details["technologies"] = _string_list(details.get("technologies"), f"technologies in {description}")
     return details
 
@@ -483,16 +490,12 @@ def _render_job(
     duration = details["duration"]
     technologies = ", ".join(details["technologies"])
     metadata = f"_{duration['start']} – {duration['end']}_"
+    if details.get("note"):
+        metadata += f" ({details['note']})"
     if technologies:
         metadata += f" · **Technology:** {technologies}"
     lines = ['<section class="job-entry" markdown="1">', "", heading, "", metadata]
-    positioned_highlight_ids = {item_id for item_id, _ in selection.highlight_bullet_positions}
-    bullets = [
-        item.text_for(variant)
-        for item_id, item in job.highlights.items()
-        if (job.job_id, item_id) not in used_highlights and item_id not in positioned_highlight_ids
-    ]
-    bullets.extend(job.bullet_points[item_id].text_for(variant) for item_id in selection.bullet_point_ids)
+    bullets = [job.bullet_points[item_id].text_for(variant) for item_id in selection.bullet_point_ids]
     for item_id, position in sorted(selection.highlight_bullet_positions, key=lambda item: item[1]):
         if (job.job_id, item_id) in used_highlights:
             continue
@@ -598,6 +601,7 @@ def assemble_profile_markdown(profile: RoleProfile, compact: bool = False) -> st
         '<div class="profile-intro" markdown="1">',
         "",
         _candidate_variant(candidate, "summary", profile.variant),
+        candidate.get("availability", ""),
         "",
         "</div>",
     ]

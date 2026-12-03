@@ -222,6 +222,32 @@ class RoleProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(InputError, "Invalid education_sections on page 3"):
                 generate_profile_pdf(profile, root / "cv.pdf")
 
+    def test_shows_optional_details_and_only_selected_bullets(self):
+        """Show availability and job notes, and leave out unselected highlights."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            profile = write_fixture(root)
+            main = json.loads((root / "main.json").read_text(encoding="utf-8"))
+            main["candidate"]["availability"] = "Open to contract roles"
+            (root / "main.json").write_text(json.dumps(main), encoding="utf-8")
+            job_path = root / "jobs" / "recent-job.json"
+            job = json.loads(job_path.read_text(encoding="utf-8"))
+            job["note"] = "project completed"
+            job["highlights"] = [{"id": "unused", "subtitle": "Unused", "text": "An unselected highlight."}]
+            job_path.write_text(json.dumps(job), encoding="utf-8")
+
+            source = assemble_profile_markdown(load_role_profile(profile))
+
+            self.assertLess(source.index("Open to contract roles"), source.index("## Technical Skills"))
+            self.assertIn("_2022 – 2024_ (project completed)", source)
+            self.assertNotIn("An unselected highlight.", source)
+
+            main["candidate"]["availability"] = ""
+            (root / "main.json").write_text(json.dumps(main), encoding="utf-8")
+            job["note"] = ""
+            job_path.write_text(json.dumps(job), encoding="utf-8")
+            self.assertIn("_2022 – 2024_ ·", assemble_profile_markdown(load_role_profile(profile)))
+
     def test_compact_example_replaces_earlier_jobs_with_summary(self):
         """Summarize earlier jobs while keeping their education section."""
         source = assemble_profile_markdown(load_role_profile(EXAMPLE_PROFILE), compact=True)
