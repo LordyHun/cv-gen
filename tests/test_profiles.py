@@ -6,8 +6,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from cv_generator.cli import InputError, generate_profile_pdf, generate_role_pdf
-from cv_generator.profiles import assemble_profile_markdown, load_role_profile
+from cv_generator.cli import (
+    BUNDLED_STYLESHEETS,
+    InputError,
+    generate_profile_pdf,
+    generate_role_pdf,
+    render_role_pdf,
+)
+from cv_generator.profiles import ProfileError, assemble_profile_markdown, load_role_profile, role_profile_from_data
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_PROFILE = ROOT / "examples" / "role_profile" / "roles" / "general.json"
@@ -315,6 +321,77 @@ class RoleProfileTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue(profile.with_suffix(".pdf").is_file())
+
+
+def fixture_data(root: Path) -> tuple[dict, dict, dict[str, dict]]:
+    """Return the fixture's role, main and job records as data, as a database would hold them."""
+    role = json.loads(write_fixture(root).read_text(encoding="utf-8"))
+    main = json.loads((root / "main.json").read_text(encoding="utf-8"))
+    jobs = {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in (root / "jobs").glob("*.json")}
+    return role, main, jobs
+
+
+class ProfileDataTests(unittest.TestCase):
+    def test_data_profile_assembles_like_the_files(self):
+        """Records held in memory give the same Markdown as the same records in files."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            role, main, jobs = fixture_data(root)
+
+            from_data = role_profile_from_data(role, main, jobs)
+
+            self.assertEqual(
+                assemble_profile_markdown(from_data), assemble_profile_markdown(load_role_profile(root / "role.json"))
+            )
+            self.assertIsNone(from_data.main_path)
+
+    def test_data_profile_rejects_unknown_bullet_point(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            role, main, jobs = fixture_data(Path(temp_dir))
+            role["pages"][1]["jobs"][0]["bullet_points"] = ["missing"]
+
+            with self.assertRaisesRegex(ProfileError, "Unknown bullet point ID 'missing'"):
+                role_profile_from_data(role, main, jobs)
+
+    def test_data_profile_rejects_invalid_job_id_and_candidate(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            role, main, jobs = fixture_data(Path(temp_dir))
+
+            with self.assertRaisesRegex(ProfileError, "Invalid job ID"):
+                role_profile_from_data(role, main, {"../escape": jobs["recent-job"]})
+            del main["candidate"]["headline"]
+            with self.assertRaisesRegex(ProfileError, "'headline' in main candidate file data"):
+                role_profile_from_data(role, main, jobs)
+
+    def test_renders_pdf_bytes_with_a_bundled_stylesheet(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            role, main, jobs = fixture_data(Path(temp_dir))
+            profile = role_profile_from_data(role, main, jobs, BUNDLED_STYLESHEETS["portfolio-green"])
+
+            pdf, warnings = render_role_pdf(profile)
+
+            self.assertTrue(pdf.startswith(b"%PDF"))
+            self.assertEqual(warnings, [])
+            self.assertEqual(set(BUNDLED_STYLESHEETS), {"portfolio", "portfolio-green"})
+
+    def test_in_memory_rendering_loads_no_outside_resources(self):
+        """An image or file reference in profile text is refused, not read."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            secret = root / "secret.svg"
+            secret.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', encoding="utf-8")
+            role, main, jobs = fixture_data(root)
+            jobs["recent-job"]["bullet_points"][0][
+                "text"
+            ] = f'Built it. <img src="{secret.as_uri()}"> ![x](https://example.com/x.png)'
+
+            with self.assertLogs("weasyprint", "ERROR") as logs:
+                pdf, _ = render_role_pdf(role_profile_from_data(role, main, jobs))
+
+            self.assertTrue(pdf.startswith(b"%PDF"))
+            refused = "\n".join(logs.output)
+            self.assertIn("External resources are not loaded: " + secret.as_uri(), refused)
+            self.assertIn("External resources are not loaded: https://example.com/x.png", refused)
 
 
 if __name__ == "__main__":

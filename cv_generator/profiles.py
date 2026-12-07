@@ -81,8 +81,8 @@ class RoleProfile:
 
     role: str
     variant: str
-    profile_path: Path
-    main_path: Path
+    profile_path: Path | None
+    main_path: Path | None
     stylesheet_path: Path | None
     candidate: dict[str, Any]
     candidate_highlights: dict[str, ContentItem]
@@ -172,7 +172,7 @@ def _validate_skills(value: Any, description: str) -> list[dict[str, Any]]:
     return skills
 
 
-def _validate_candidate(data: dict[str, Any], path: Path) -> tuple[dict[str, Any], dict[str, ContentItem]]:
+def _validate_candidate(data: dict[str, Any], path: Path | str) -> tuple[dict[str, Any], dict[str, ContentItem]]:
     candidate = data.get("candidate")
     if not isinstance(candidate, dict):
         raise ProfileError(f"Invalid main candidate file {path}: 'candidate' must be an object")
@@ -312,28 +312,29 @@ def _load_jobs(directory: Path) -> dict[str, JobRecord]:
             raise ProfileError(f"Invalid job filename in job record {path}")
         if job_id in jobs:
             raise ProfileError(f"Duplicate job ID '{job_id}' in {directory}")
-        if "variants" in data:
-            raise ProfileError(f"Job variants are not supported in job record {path}")
-
-        metadata = _validate_job_details(data, f"job record {path}")
-        highlights = _load_content_items(
-            data.get("highlights", []),
-            f"highlights for job '{job_id}'",
-            allow_variants=False,
-            require_subtitle=True,
-        )
-        bullet_points = _load_content_items(
-            data.get("bullet_points", []), f"bullet points for job '{job_id}'", allow_variants=False
-        )
-        jobs[job_id] = JobRecord(job_id, metadata, highlights, bullet_points)
+        jobs[job_id] = _job_record(job_id, data, f"job record {path}")
     return jobs
+
+
+def _job_record(job_id: str, data: dict[str, Any], description: str) -> JobRecord:
+    if "variants" in data:
+        raise ProfileError(f"Job variants are not supported in {description}")
+    metadata = _validate_job_details(data, description)
+    highlights = _load_content_items(
+        data.get("highlights", []),
+        f"highlights for job '{job_id}'",
+        allow_variants=False,
+        require_subtitle=True,
+    )
+    bullet_points = _load_content_items(
+        data.get("bullet_points", []), f"bullet points for job '{job_id}'", allow_variants=False
+    )
+    return JobRecord(job_id, metadata, highlights, bullet_points)
 
 
 def load_role_profile(path: Path) -> RoleProfile:
     """Load JSON candidate and job records, then validate the ordered role selection."""
     profile = _load_json(path, "role profile")
-    role = _required_string(profile.get("role"), f"'role' in role profile {path}")
-    variant = _required_string(profile.get("variant", "default"), f"'variant' in role profile {path}")
     main_path = _relative_path(profile.get("main"), path.parent, f"main path in role profile {path}")
     main_data = _load_json(main_path, "main candidate file")
     candidate, candidate_highlights = _validate_candidate(main_data, main_path)
@@ -351,7 +352,52 @@ def load_role_profile(path: Path) -> RoleProfile:
     )
     if stylesheet_path is not None and not stylesheet_path.is_file():
         raise ProfileError(f"Stylesheet not found: {stylesheet_path}")
+    return _resolve_role(profile, path, candidate, candidate_highlights, jobs, path, main_path, stylesheet_path)
 
+
+def role_profile_from_data(
+    role: dict[str, Any],
+    main: dict[str, Any],
+    jobs: dict[str, dict[str, Any]],
+    stylesheet_path: Path | None = None,
+) -> RoleProfile:
+    """Validate records held in memory, such as rows from a database, as one role profile.
+
+    ``role`` and ``main`` have the shapes of a role file and ``main.json``, and ``jobs`` maps each
+    job ID to the contents of its job file. The role's ``main``, ``jobs_directory`` and
+    ``stylesheet`` paths are ignored; pass a stylesheet path instead.
+    """
+    if not isinstance(role, dict):
+        raise ProfileError("Invalid role profile data: expected an object")
+    if not isinstance(main, dict):
+        raise ProfileError("Invalid main candidate data: expected an object")
+    candidate, candidate_highlights = _validate_candidate(main, "data")
+    if not isinstance(jobs, dict):
+        raise ProfileError("Invalid job records: expected an object keyed by job ID")
+    job_records: dict[str, JobRecord] = {}
+    for job_id, data in jobs.items():
+        if not isinstance(job_id, str) or ITEM_ID_PATTERN.fullmatch(job_id) is None:
+            raise ProfileError(f"Invalid job ID {job_id!r}")
+        if not isinstance(data, dict):
+            raise ProfileError(f"Invalid job record '{job_id}': expected an object")
+        job_records[job_id] = _job_record(job_id, data, f"job record '{job_id}'")
+    if stylesheet_path is not None and not stylesheet_path.is_file():
+        raise ProfileError(f"Stylesheet not found: {stylesheet_path}")
+    return _resolve_role(role, "data", candidate, candidate_highlights, job_records, None, None, stylesheet_path)
+
+
+def _resolve_role(
+    profile: dict[str, Any],
+    path: Path | str,
+    candidate: dict[str, Any],
+    candidate_highlights: dict[str, ContentItem],
+    jobs: dict[str, JobRecord],
+    profile_path: Path | None,
+    main_path: Path | None,
+    stylesheet_path: Path | None,
+) -> RoleProfile:
+    role = _required_string(profile.get("role"), f"'role' in role profile {path}")
+    variant = _required_string(profile.get("variant", "default"), f"'variant' in role profile {path}")
     raw_pages = profile.get("pages")
     if not isinstance(raw_pages, list) or not raw_pages:
         raise ProfileError(f"Invalid role profile {path}: 'pages' must be a non-empty list")
@@ -451,7 +497,7 @@ def load_role_profile(path: Path) -> RoleProfile:
         )
 
     return RoleProfile(
-        role, variant, path, main_path, stylesheet_path, candidate, candidate_highlights, jobs, tuple(pages)
+        role, variant, profile_path, main_path, stylesheet_path, candidate, candidate_highlights, jobs, tuple(pages)
     )
 
 

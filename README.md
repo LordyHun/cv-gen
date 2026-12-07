@@ -60,6 +60,20 @@ flowchart TD
     J -->|No| L
 ```
 
+## Use as a library
+
+Programs that keep CV records elsewhere, such as in a database, can validate and render them without files:
+
+```python
+from cv_generator.cli import BUNDLED_STYLESHEETS, render_role_pdf
+from cv_generator.profiles import role_profile_from_data
+
+profile = role_profile_from_data(role, main, jobs, BUNDLED_STYLESHEETS["portfolio-green"])
+pdf_bytes, warnings = render_role_pdf(profile, compact=True)
+```
+
+`role` and `main` have the shapes of a role file and `main.json`, and `jobs` maps each job ID to the contents of its job file. The role's `main`, `jobs_directory` and `stylesheet` paths are ignored. Invalid records raise `ProfileError` with the same messages as the files would. `render_role_pdf` loads no images or other resources named in the text, local or remote, so profile text can't make it read files or fetch URLs.
+
 ## Security
 
 Only render Markdown, role-profile and content JSON, and CSS that you trust. Text from profile JSON is converted to Markdown, where embedded HTML and CSS resources can cause WeasyPrint to read local files or fetch network URLs while generating the PDF. This CLI is intended for trusted input and is not hardened for untrusted documents. See the [WeasyPrint security guidance](https://doc.courtbouillon.org/weasyprint/latest/first_steps.html#security).
