@@ -6,17 +6,23 @@ import argparse
 import logging
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, NoReturn
 
 import markdown
 import tinycss2
 from markdown.extensions import Extension
 from markdown.preprocessors import Preprocessor
 from weasyprint import CSS, HTML
+from weasyprint import urls as weasyprint_urls
+from weasyprint.document import Document
 
 from cv_generator.profiles import ProfileError, RoleProfile, assemble_profile_markdown, load_role_profile
 
-DEFAULT_CSS = Path(__file__).parent / "styles" / "default.css"
+STYLES_DIR = Path(__file__).parent / "styles"
+DEFAULT_CSS = STYLES_DIR / "default.css"
+BUNDLED_STYLESHEETS = {path.stem: path for path in sorted(STYLES_DIR.glob("*.css")) if path != DEFAULT_CSS}
 
 
 class InputError(Exception):
@@ -156,12 +162,51 @@ def generate_role_pdf(
     except (OSError, UnicodeError, ProfileError) as exc:
         raise InputError(f"Could not read content module for role '{profile.role}': {exc}") from exc
     stylesheet = css_path or profile.stylesheet_path
-    return _generate_pdf_from_source(
-        source,
-        profile.main_path.resolve().parent,
-        output_path,
-        stylesheet,
+    base_url = profile.main_path.resolve().parent if profile.main_path is not None else STYLES_DIR
+    return _generate_pdf_from_source(source, base_url, output_path, stylesheet)
+
+
+def render_role_pdf(
+    profile: RoleProfile, css_path: Path | None = None, compact: bool = False
+) -> tuple[bytes, list[str]]:
+    """Render a resolved selection in memory, for programs that store the PDF themselves.
+
+    Nothing outside the document is read while rendering: images, links to local files and
+    remote resources in profile text are refused, so text from elsewhere can't make the
+    renderer read files or fetch URLs. Stylesheets are read from ``css_path`` and the
+    profile's stylesheet path, as for ``generate_role_pdf``.
+    """
+    try:
+        source = assemble_profile_markdown(profile, compact=compact)
+    except ProfileError as exc:
+        raise InputError(f"Could not assemble role '{profile.role}': {exc}") from exc
+    document, warnings = _render_document(
+        source, STYLES_DIR, css_path or profile.stylesheet_path, url_fetcher=_refusing_fetcher()
     )
+    try:
+        pdf = document.write_pdf()
+    except Exception as exc:
+        raise InputError(f"Could not generate PDF for role '{profile.role}': {exc}") from exc
+    assert pdf is not None
+    return pdf, warnings
+
+
+def _refuse(url: str, *args: object, **kwargs: object) -> NoReturn:
+    raise ValueError(f"External resources are not loaded: {url[:100]}")
+
+
+if hasattr(weasyprint_urls, "URLFetcher"):  # WeasyPrint 66 and later take a fetcher object
+
+    class _RefusingFetcher(weasyprint_urls.URLFetcher):
+        fetch = staticmethod(_refuse)
+
+    def _refusing_fetcher() -> Any:
+        return _RefusingFetcher()
+
+else:  # pragma: no cover - older WeasyPrint takes a function
+
+    def _refusing_fetcher() -> Any:
+        return _refuse
 
 
 def _generate_pdf_from_source(
@@ -171,6 +216,22 @@ def _generate_pdf_from_source(
     css_path: Path | None,
 ) -> list[str]:
     """Render Markdown shared by the single-file and modular-profile workflows."""
+    document, page_warnings = _render_document(source, base_url, css_path)
+    try:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        document.write_pdf(target=str(output_path))
+    except Exception as exc:
+        raise InputError(f"Could not generate PDF {output_path}: {exc}") from exc
+    return page_warnings
+
+
+def _render_document(
+    source: str,
+    base_url: Path,
+    css_path: Path | None,
+    url_fetcher: Callable[..., Any] | None = None,
+) -> tuple[Document, list[str]]:
+    """Lay out Markdown into pages and collect page-break warnings."""
     if css_path is not None:
         _check_css(css_path)
 
@@ -193,15 +254,15 @@ def _generate_pdf_from_source(
         stylesheets = [CSS(filename=str(DEFAULT_CSS))]
         if css_path is not None:
             stylesheets.append(CSS(filename=str(css_path)))
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        document = HTML(string=html, base_url=str(base_url.resolve())).render(stylesheets=stylesheets)
+        document = HTML(string=html, base_url=str(base_url.resolve()), url_fetcher=url_fetcher).render(
+            stylesheets=stylesheets
+        )
         page_warnings = _page_break_warnings(
             document, pagebreak_extension.marker_ids, pagebreak_extension.expected_pages
         )
-        document.write_pdf(target=str(output_path))
     except Exception as exc:
-        raise InputError(f"Could not generate PDF {output_path}: {exc}") from exc
-    return page_warnings
+        raise InputError(f"Could not lay out the CV: {exc}") from exc
+    return document, page_warnings
 
 
 def _parser() -> argparse.ArgumentParser:

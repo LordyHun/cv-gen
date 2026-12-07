@@ -60,6 +60,20 @@ flowchart TD
     J -->|No| L
 ```
 
+## Use as a library
+
+Programs that keep CV records elsewhere, such as in a database, can validate and render them without files:
+
+```python
+from cv_generator.cli import BUNDLED_STYLESHEETS, render_role_pdf
+from cv_generator.profiles import role_profile_from_data
+
+profile = role_profile_from_data(role, main, jobs, BUNDLED_STYLESHEETS["portfolio-green"])
+pdf_bytes, warnings = render_role_pdf(profile, compact=True)
+```
+
+`role` and `main` have the shapes of a role file and `main.json`, and `jobs` maps each job ID to the contents of its job file. The role's `main`, `jobs_directory` and `stylesheet` paths are ignored. Invalid records raise `ProfileError` with the same messages as the files would. `render_role_pdf` loads no images or other resources named in the text, local or remote, so profile text can't make it read files or fetch URLs.
+
 ## Security
 
 Only render Markdown, role-profile and content JSON, and CSS that you trust. Text from profile JSON is converted to Markdown, where embedded HTML and CSS resources can cause WeasyPrint to read local files or fetch network URLs while generating the PDF. This CLI is intended for trusted input and is not hardened for untrusted documents. See the [WeasyPrint security guidance](https://doc.courtbouillon.org/weasyprint/latest/first_steps.html#security).
@@ -130,7 +144,7 @@ The generator checks that the marker begins at the expected page and at a page b
 
 ## Modular role profiles
 
-For CVs tailored to different roles, keep the candidate's details in one `main.json` file and each job in its own JSON file. Job records hold the title, company, duration, technologies, achievement highlights, and tagged experience bullets. Each highlight has a `subtitle` and `text`; the first-page Highlights section displays both. Keep highlights focused on distinct outcomes rather than repeating the detailed bullets. A role profile selects and orders relevant highlights and bullets for each page. Job highlights not selected for the first-page Highlights section are included as priority bullets before that job's selected experience bullets, using only the highlight text. To position an unused highlight later in a job's experience list, set `highlight_bullet_positions` in that role's job selection; map each highlight ID to its one-based bullet position.
+For CVs tailored to different roles, keep the candidate's details in one `main.json` file and each job in its own JSON file. Job records hold the title, company, duration, technologies, achievement highlights, and tagged experience bullets. Each highlight has a `subtitle` and `text`; the first-page Highlights section displays both. Keep highlights focused on distinct outcomes rather than repeating the detailed bullets. A role profile selects and orders relevant highlights and bullets for each page. Only selected content appears. To show a job highlight as an experience bullet instead, set `highlight_bullet_positions` in that role's job selection; map each highlight ID to its one-based bullet position.
 
 The tracked example uses fictional content:
 
@@ -149,6 +163,11 @@ cv-generator --profile examples/role_profile/roles/general.json \
 ```
 
 This keeps the profile content and page selections the same while using the green accent and pale green skills table.
+
+These optional fields add context:
+
+- `availability`, inside `candidate` in `main.json`, appears as a paragraph after the summary.
+- `note` in a job file appears after the job's dates.
 
 For a shorter profile-based CV, add `--compact`. This replaces the detailed Earlier Experience entries with the
 candidate's `compact_earlier_experience` summary from `main.json`, and tightens the Professional Experience layout
