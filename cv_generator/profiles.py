@@ -541,12 +541,15 @@ def _render_job(
     if technologies:
         metadata += f" · **Technology:** {technologies}"
     lines = ['<section class="job-entry" markdown="1">', "", heading, "", metadata]
-    bullets = [job.bullet_points[item_id].text_for(variant) for item_id in selection.bullet_point_ids]
+    # Place every positioned highlight before leaving out those page 1 shows, so that positions count
+    # the same whether or not page 1 shows a highlight, and the remaining bullets keep their order.
+    placed: list[tuple[str | None, str]] = [
+        (None, job.bullet_points[item_id].text_for(variant)) for item_id in selection.bullet_point_ids
+    ]
     for item_id, position in sorted(selection.highlight_bullet_positions, key=lambda item: item[1]):
-        if (job.job_id, item_id) in used_highlights:
-            continue
-        insertion_index = min(position - 1, len(bullets))
-        bullets.insert(insertion_index, job.highlights[item_id].text_for(variant))
+        insertion_index = min(position - 1, len(placed))
+        placed.insert(insertion_index, (item_id, job.highlights[item_id].text_for(variant)))
+    bullets = [text for item_id, text in placed if item_id is None or (job.job_id, item_id) not in used_highlights]
     if bullets:
         lines.append("")
         lines.extend(f"- {text}" for text in bullets)

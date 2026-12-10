@@ -254,6 +254,36 @@ class RoleProfileTests(unittest.TestCase):
             job_path.write_text(json.dumps(job), encoding="utf-8")
             self.assertIn("_2022 – 2024_ ·", assemble_profile_markdown(load_role_profile(profile)))
 
+    def test_highlight_bullet_positions_keep_their_order_when_page_one_shows_one(self):
+        """A positioned highlight left out because page 1 shows it does not shift the bullets after it."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            role, main, jobs = fixture_data(Path(temp_dir))
+            job = jobs["recent-job"]
+            job["highlights"] = [
+                {"id": "first", "subtitle": "First", "text": "First positioned highlight."},
+                {"id": "second", "subtitle": "Second", "text": "Second positioned highlight."},
+            ]
+            job["bullet_points"].append({"id": "api-work", "text": "Built a public API.", "tags": []})
+            selection = role["pages"][1]["jobs"][0]
+            selection["bullet_points"] = ["search-service", "api-work"]
+            selection["highlight_bullet_positions"] = {"first": 1, "second": 2}
+            expected = [
+                "First positioned highlight.",
+                "Second positioned highlight.",
+                "Built a multilingual search service.",
+                "Built a public API.",
+            ]
+
+            def experience_bullets() -> list[str]:
+                source = assemble_profile_markdown(role_profile_from_data(role, main, jobs))
+                experience = source[source.index("## Professional Experience") :]
+                return sorted((text for text in expected if text in experience), key=experience.index)
+
+            self.assertEqual(experience_bullets(), expected)
+
+            role["pages"][0]["highlights"] = [{"source": "job", "job_id": "recent-job", "id": "first"}]
+            self.assertEqual(experience_bullets(), expected[1:])
+
     def test_compact_example_replaces_earlier_jobs_with_summary(self):
         """Summarize earlier jobs while keeping their education section."""
         source = assemble_profile_markdown(load_role_profile(EXAMPLE_PROFILE), compact=True)
