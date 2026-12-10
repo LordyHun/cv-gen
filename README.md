@@ -144,7 +144,7 @@ The generator checks that the marker begins at the expected page and at a page b
 
 ## Modular role profiles
 
-For CVs tailored to different roles, keep the candidate's details in one `main.json` file and each job in its own JSON file. Job records hold the title, company, duration, technologies, achievement highlights, and tagged experience bullets. Each highlight has a `subtitle` and `text`; the first-page Highlights section displays both. Keep highlights focused on distinct outcomes rather than repeating the detailed bullets. A role profile selects and orders relevant highlights and bullets for each page. Only selected content appears. To show a job highlight as an experience bullet instead, set `highlight_bullet_positions` in that role's job selection; map each highlight ID to its one-based bullet position.
+For CVs tailored to different roles, keep the candidate's details in one `main.json` file and each job in its own JSON file. Job records hold the title, company, duration, technologies, achievement highlights, and tagged experience bullets. Each highlight has a `subtitle` and `text`; the first-page Highlights section displays both. Keep highlights focused on distinct outcomes rather than repeating the detailed bullets. A role profile selects and orders relevant highlights and bullets for each page. Only selected content appears. To show a job highlight as an experience bullet instead, set `highlight_bullet_positions` in that role's job selection; map each highlight ID to its one-based bullet position. A highlight that the first page already shows is left out of the bullets, and the other bullets keep the order these positions give them.
 
 The tracked example uses fictional content:
 
